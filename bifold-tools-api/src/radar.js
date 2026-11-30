@@ -195,7 +195,7 @@ You may add one text link to the source: [${row.official ? `Read ${vn}'s announc
   // unless it was used in the last two drafts. Kept in mksettings PK "radar-style" RowKey <co>.
   const ALERT = /vulnerab|\bcve-|exploit|zero.day|ransomware|breach|end of (life|support|sale)|\beol\b|end.of.support|security (advisory|update|patch)|patch now|critical (flaw|bug|update)/i;
   async function pickStyle(co, row) {
-    const keys = Render.STYLE_KEYS;
+    const keys = Render.ROTATION_KEYS || Render.STYLE_KEYS;
     const st = await getOrNull(await table("mksettings"), "radar-style", co);
     const recent = json(st && st.recent, []).filter(k => keys.includes(k)); // newest first
     if (ALERT.test(`${row.title} ${row.summary || ""}`) && !recent.slice(0, 2).includes("advisory")) return "advisory";

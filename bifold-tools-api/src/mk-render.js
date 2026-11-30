@@ -27,8 +27,13 @@
     minimal: { label: "Clean", desc: "Calm and airy: thin colour bar, lots of white space, numbered points, soft finish.", header: "topbar", hero: "plain", heading: "plain", bullet: "dot", features: "list", stats: "plain", quote: "bar", cta: "plain", divider: "short", footer: "light", btn: "dark", radius: 8, heroAlign: "left", small: true },
     spotlight: { label: "Spotlight", desc: "Tinted page, pill label hero, dark feature tiles, colour band to finish.", header: "bar", hero: "chip", heading: "rule", bullet: "arrow", features: "tiles", stats: "cards", quote: "card", cta: "band", divider: "short", footer: "navy", btn: "solid", radius: 12, heroAlign: "left", page: "soft" },
     briefing: { label: "Briefing", desc: "Newsletter masthead, soft hero, bordered cards, side by side call to action.", header: "masthead", hero: "soft", heading: "rule", bullet: "square", features: "bordered", stats: "cards", quote: "serif", cta: "split", divider: "line", footer: "navy", btn: "solid", radius: 6, heroAlign: "left" },
+    national: { label: "UAE National", desc: "For Eid Al Etihad, Flag Day and Commemoration Day: UAE flag stripe, Arabic greeting, geometric pattern on sand, in your brand colours.", header: "bar", hero: "national", heading: "rule", bullet: "dot", features: "bordered", stats: "cards", quote: "serif", cta: "navy", divider: "short", footer: "navy", btn: "solid", radius: 8, heroAlign: "center", page: "#F1EADC", seasonal: true },
   };
   const STYLE_KEYS = Object.keys(STYLES);
+  // Trend Radar rotates through the everyday designs only; seasonal ones are picked by hand.
+  const ROTATION_KEYS = STYLE_KEYS.filter(k => !STYLES[k].seasonal);
+  const FLAG = { red: "#EF3340", green: "#00843D", black: "#111111" };
+  const ARFONT = "'Cairo','Segoe UI','Tahoma','Geeza Pro','Arial',sans-serif";
 
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const attr = esc;
@@ -134,6 +139,19 @@ ${b.text ? rich(b.text, T, base, T.muted, 17) : ""}${btn(false)}`, "#ffffff", `4
       if (v === "soft") {
         return pic + row(`${b.kicker ? `<p style="margin:0 0 14px;font-family:${FONT};font-size:12px;font-weight:bold;letter-spacing:2px;text-transform:uppercase;color:${T.accent2}"><span style="border-bottom:3px solid ${T.accent};padding-bottom:4px">${esc(b.kicker)}</span></p>` : ""}<h1 class="h1" style="margin:0 0 14px;font-family:${FONT};font-size:29px;line-height:1.2;font-weight:bold;color:${T.navy}">${esc(b.title)}</h1>
 ${b.text ? rich(b.text, T, base, T.ink, 16) : ""}${btn(false)}`, T.soft, `38px 44px ${pb};text-align:${al}`);
+      }
+      if (v === "national") {
+        // UAE flag stripe (red hoist band, then green, white and black), then the greeting on sand with a geometric pattern.
+        const flag = `<tr><td style="padding:0;font-size:0;line-height:0"><table ${TBL} width="100%"><tr>
+<td width="24%" bgcolor="${FLAG.red}" style="width:24%;background:${FLAG.red};height:21px;line-height:21px;font-size:1px">&nbsp;</td>
+<td style="padding:0"><table ${TBL} width="100%"><tr><td bgcolor="${FLAG.green}" style="background:${FLAG.green};height:7px;line-height:7px;font-size:1px">&nbsp;</td></tr><tr><td bgcolor="#ffffff" style="background:#ffffff;height:7px;line-height:7px;font-size:1px">&nbsp;</td></tr><tr><td bgcolor="${FLAG.black}" style="background:${FLAG.black};height:7px;line-height:7px;font-size:1px">&nbsp;</td></tr></table></td>
+</tr></table></td></tr>`;
+        const pat = base ? `background-image:url('${base}/email/pattern-${T.key}.png');background-repeat:repeat;` : "";
+        const ar = b.ar ? `<p dir="rtl" lang="ar" style="margin:0 0 10px;font-family:${ARFONT};font-size:30px;line-height:1.5;font-weight:bold;letter-spacing:0;color:${T.navy}">${esc(b.ar)}</p>` : "";
+        return flag + pic + `<tr><td class="px" bgcolor="#F7F2E8" style="background:#F7F2E8;${pat}padding:40px 44px ${b.btn ? "40px" : "34px"};text-align:center">
+<table ${TBL} width="100%"><tr><td bgcolor="#ffffff" align="center" style="background:#ffffff;border-radius:12px;border:1px solid #E6DCC8;padding:30px 26px;text-align:center">
+${ar}${kick(b.kicker, T.accent, "margin-bottom:12px")}<h1 class="h1" style="margin:0 0 14px;font-family:${FONT};font-size:32px;line-height:1.2;font-weight:bold;color:${T.navy}">${esc(b.title)}</h1>
+${bar(56, 3, T.accent, true)}${b.text ? rich(b.text, T, base, T.ink, 16) : ""}${btn(false)}</td></tr></table></td></tr>`;
       }
       // navy (signature)
       return pic + row(`${kick(b.kicker, T.kicker || "#ffffff")}<h1 class="h1" style="margin:0 0 14px;font-family:${FONT};font-size:32px;line-height:1.2;font-weight:bold;color:#ffffff">${esc(b.title)}</h1>
@@ -286,7 +304,7 @@ ${ed ? `<td valign="middle" align="right" style="font-family:${FONT};font-size:1
     }
     if (v === "topbar") return `<tr><td bgcolor="${T.accent}" style="background:${T.accent};height:5px;line-height:5px;font-size:1px;${top}">&nbsp;</td></tr><tr><td class="px" bgcolor="#ffffff" style="background:#ffffff;padding:24px 44px 20px;border-bottom:1px solid ${T.line}"><table ${TBL} width="100%"><tr><td valign="middle">${logo()}</td>${edCell(T.muted)}</tr></table></td></tr>`;
     if (v === "compact") return logoRow("20px 44px 16px", `border-bottom:1px solid ${T.line}`);
-    return `<tr><td class="px" bgcolor="#ffffff" style="background:#ffffff;padding:24px 44px 20px;${top};border-bottom:4px solid ${T.accent}">
+    return `<tr><td class="px" bgcolor="#ffffff" style="background:#ffffff;padding:24px 44px 20px;${top};${T.s.hero === "national" ? "" : `border-bottom:4px solid ${T.accent}`}">
 <table ${TBL} width="100%"><tr><td valign="middle">${logo()}</td>${edCell(T.muted)}</tr></table></td></tr>`;
   }
 
@@ -313,7 +331,7 @@ ${socials ? `<p style="margin:0 0 16px;font-family:${FONT};font-size:13px">${soc
     opts = opts || {};
     const base = opts.base || "";
     const s = STYLES[c.style] || STYLES.signature;
-    const T = Object.assign({}, THEMES[brand.key] || THEMES.bifold, { ph: !!opts.placeholders });
+    const T = Object.assign({}, THEMES[brand.key] || THEMES.bifold, { ph: !!opts.placeholders, key: brand.key === "techhub" ? "techhub" : "bifold" });
     T.s = s;
     const page = s.page === "soft" ? T.soft : s.page || T.page;
     const blocks = (Array.isArray(c.blocks) ? c.blocks : []).map(b => (BLOCKS[b && b.t] ? BLOCKS[b.t](b, T, base) : "")).join("\n");
@@ -363,6 +381,7 @@ ${footer(brand, T, base)}
     const out = [];
     for (const b of c.blocks || []) {
       if (!b) continue;
+      if (b.ar) out.push(String(b.ar));
       if (b.title) out.push(String(b.title).toUpperCase());
       if (b.t === "heading") out.push(String(b.text || "").toUpperCase());
       else if (b.text && b.t !== "html") out.push(strip(b.text));
@@ -389,6 +408,6 @@ ${footer(brand, T, base)}
   }
 
   const STYLE_LIST = STYLE_KEYS.map(k => ({ key: k, label: STYLES[k].label, desc: STYLES[k].desc }));
-  const api = { renderEmail, renderText, personalize, THEMES, SOCIAL_NAMES, BLOCK_TYPES: Object.keys(BLOCKS), STYLES: STYLE_LIST, STYLE_KEYS };
+  const api = { renderEmail, renderText, personalize, THEMES, SOCIAL_NAMES, BLOCK_TYPES: Object.keys(BLOCKS), STYLES: STYLE_LIST, STYLE_KEYS, ROTATION_KEYS };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.MkRender = api;
 })(typeof window !== "undefined" ? window : this);

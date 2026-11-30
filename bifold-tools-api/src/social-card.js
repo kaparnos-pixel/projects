@@ -5,7 +5,7 @@ const fs = require("fs");
 const path = require("path");
 
 const A = path.join(__dirname, "assets");
-const FONTS = ["Poppins-Bold.ttf", "Poppins-Medium.ttf", "Poppins-Regular.ttf"].map(f => path.join(A, "fonts", f));
+const FONTS = ["Poppins-Bold.ttf", "Poppins-Medium.ttf", "Poppins-Regular.ttf", "Cairo-Bold.ttf"].map(f => path.join(A, "fonts", f));
 const LOGO = {};
 const logo = co => LOGO[co] || (LOGO[co] = "data:image/png;base64," + fs.readFileSync(path.join(A, co === "techhub" ? "techhub.png" : "bifold.png")).toString("base64"));
 const LOGO_RATIO = { bifold: 295 / 75, techhub: 440 / 120 };
@@ -14,7 +14,9 @@ const PAL = {
   bifold: { navy: "#1E5A8C", navy2: "#174A75", deep: "#123A5E", accent: "#D81F2A", soft: "#E2ECF5", onNavy: "#D6E4F1", kicker: "#FFC9CC", bold: "#C41A24" },
   techhub: { navy: "#003C50", navy2: "#0B4E63", deep: "#002A38", accent: "#28A08C", soft: "#E6F4F2", onNavy: "#BFDCE0", kicker: "#8FE0D0", bold: "#1E8573" },
 };
-const LAYOUTS = ["navy", "light", "split", "bold"];
+const LAYOUTS = ["navy", "light", "split", "bold"]; // rotated automatically
+const ALL = [...LAYOUTS, "national"]; // "national" (UAE days) is chosen by hand
+const AR_GREETING = "كل عام والإمارات بخير";
 
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -56,7 +58,26 @@ function svg(co, o, layout) {
   const L = logo(co);
   const font = `font-family="Poppins"`;
   let body = "";
-  if (layout === "light") {
+  if (layout === "national") {
+    // UAE flag band, Arabic greeting, Islamic geometric pattern on sand; logo and type in the company palette.
+    const h = fit(o.headline, [64, 58, 52, 48], 760, 3, true);
+    const s = fit(o.sub, [30, 28, 26], 760, 2);
+    const ar = esc(o.ar || AR_GREETING);
+    const hy = 520 - (h.lines.length - 1) * 30;
+    const sy = hy + (h.lines.length - 1) * Math.round(h.size * 1.15) + 110;
+    const tile = `<pattern id="p" width="120" height="120" patternUnits="userSpaceOnUse"><rect width="120" height="120" fill="#F7F2E8"/><g fill="none" stroke="${co === "techhub" ? "#D5E6E1" : "#DCE4EB"}" stroke-width="2"><rect x="36" y="36" width="48" height="48"/><rect x="36" y="36" width="48" height="48" transform="rotate(45 60 60)"/><circle cx="60" cy="60" r="9"/></g></pattern>`;
+    const lx = (1080 - lw) / 2;
+    body = `<defs>${tile}</defs><rect width="1080" height="1080" fill="url(#p)"/>
+<rect x="0" y="0" width="270" height="54" fill="#EF3340"/><rect x="270" y="0" width="810" height="18" fill="#00843D"/><rect x="270" y="18" width="810" height="18" fill="#ffffff"/><rect x="270" y="36" width="810" height="18" fill="#111111"/>
+<rect x="80" y="120" width="920" height="800" rx="28" fill="#ffffff" stroke="#E6DCC8" stroke-width="3"/>
+<text x="540" y="290" text-anchor="middle" direction="rtl" font-family="Cairo" font-weight="700" font-size="66" fill="${P.navy}">${ar}</text>
+${k ? `<text x="540" y="370" text-anchor="middle" ${font} font-weight="700" font-size="26" letter-spacing="4" fill="${P.accent}">${esc(k)}</text>` : ""}
+<text ${font} font-weight="700" font-size="${h.size}" fill="${P.navy}" text-anchor="middle">${tspans(h.lines, 540, hy, Math.round(h.size * 1.15))}</text>
+<rect x="500" y="${sy - 62}" width="80" height="6" fill="${P.accent}"/>
+<text ${font} font-weight="400" font-size="${s.size}" fill="#3C4B58" text-anchor="middle">${tspans(s.lines, 540, sy, Math.round(s.size * 1.4))}</text>
+<image href="${L}" x="${lx}" y="${830 - lh / 2}" width="${lw}" height="${lh}"/>
+<text x="540" y="1010" text-anchor="middle" ${font} font-weight="500" font-size="30" fill="${P.navy}">${esc(site)}</text>`;
+  } else if (layout === "light") {
     const h = fit(o.headline, [76, 70, 64, 58, 52], TW - 40, 5, true);
     const s = fit(o.sub, [34, 31, 28], TW - 40, 3);
     const hy = 420 - (h.lines.length - 3) * 30;
@@ -120,10 +141,10 @@ function render(co, o, layout) {
   const { Resvg } = require("@resvg/resvg-js");
   const jpeg = require("jpeg-js");
   if (typeof layout === "number") layout = LAYOUTS[Math.abs(layout) % LAYOUTS.length];
-  if (!LAYOUTS.includes(layout)) layout = "navy";
+  if (!ALL.includes(layout)) layout = "navy";
   const r = new Resvg(svg(co, o, layout), { font: { fontFiles: FONTS, loadSystemFonts: false, defaultFontFamily: "Poppins" }, fitTo: { mode: "width", value: 1080 } });
   const img = r.render();
   return jpeg.encode({ data: img.pixels, width: img.width, height: img.height }, 88).data;
 }
 
-module.exports = { render, svg, LAYOUTS };
+module.exports = { render, svg, LAYOUTS, ALL };

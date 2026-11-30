@@ -455,7 +455,7 @@ module.exports = function makeSocial({ table, getOrNull, publicUrl, log = consol
     const nets = (Array.isArray(b.nets) ? b.nets : json(cur.nets, [])).filter(n => NETS[n]);
     const link = cut(b.link, 500); if (link && !/^https?:\/\//i.test(link)) bad(400, "The link must start with https://");
     const next = { partitionKey: co, rowKey: id, title: cut(b.title, 150) || cur.title, nets: JSON.stringify(nets), texts: JSON.stringify(cleanTexts(b.texts || json(cur.texts, {}))), link, image: cut(b.image, 300), updatedBy: user.email, updatedAt: iso() };
-    if (b.card) next.card = JSON.stringify({ kicker: cut(b.card.kicker, 40), headline: cut(b.card.headline, 120), sub: cut(b.card.sub, 200), layout: Card.LAYOUTS.includes(b.card.layout) ? b.card.layout : "navy" });
+    if (b.card) next.card = JSON.stringify({ kicker: cut(b.card.kicker, 40), headline: cut(b.card.headline, 120), sub: cut(b.card.sub, 200), layout: (Card.ALL || Card.LAYOUTS).includes(b.card.layout) ? b.card.layout : "navy" });
     if (cur.status === "scheduled" && !user.isManager) Object.assign(next, { status: "approval", approvedBy: "", approvedAt: "", lastNote: "Changed after approval, so it needs approving again." });
     try { await t.updateEntity(next, "Merge", { etag: b.etag || cur.etag }); }
     catch (err) { if (err.statusCode === 412) bad(409, "Someone else saved this post after you opened it. Reload to see their version."); throw err; }
@@ -466,7 +466,7 @@ module.exports = function makeSocial({ table, getOrNull, publicUrl, log = consol
     if (!["draft", "approval", "scheduled"].includes(cur.status)) bad(409, "This post can't be changed any more.");
     const S = await settings(co);
     const card = { kicker: cut(b.kicker != null ? b.kicker : cur.card.kicker, 40), headline: cut(b.headline != null ? b.headline : cur.card.headline, 120) || cur.title, sub: cut(b.sub != null ? b.sub : cur.card.sub, 200),
-      layout: Card.LAYOUTS.includes(b.layout) ? b.layout : await nextLayout(co) };
+      layout: (Card.ALL || Card.LAYOUTS).includes(b.layout) ? b.layout : await nextLayout(co) };
     const buf = Card.render(co, { ...card, website: (DEFAULTS[co] || DEFAULTS.bifold).website }, card.layout);
     const image = await putImage(co, buf, "Social card: " + card.headline.slice(0, 60), by);
     await t.updateEntity({ partitionKey: co, rowKey: id, card: JSON.stringify(card), image, updatedBy: by, updatedAt: iso() }, "Merge");

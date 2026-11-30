@@ -177,6 +177,7 @@ module.exports = function makeMk(H) {
       const o = { t: b.t, id: s(b.id, 20) || crypto.randomBytes(4).toString("hex") };
       for (const k of ["title", "kicker", "btn", "url", "img", "alt", "caption", "by", "align", "style", "side", "size", "w"]) if (b[k] != null && b[k] !== "") o[k] = s(b[k], k === "url" || k === "img" ? 1000 : 300);
       if (b.text != null) o.text = s(b.text, 6000);
+      if (b.ar != null && b.ar !== "") o.ar = s(b.ar, 200); // Arabic line (UAE National design)
       if (b.h != null) o.h = Math.max(8, Math.min(80, Number(b.h) || 24));
       if (b.t === "html") o.html = s(b.html, 20000);
       if (Array.isArray(b.items)) o.items = b.items.slice(0, 4).map(i => ({ title: s(i && i.title, 120), text: s(i && i.text, 600), v: s(i && i.v, 30), l: s(i && i.l, 80) }));

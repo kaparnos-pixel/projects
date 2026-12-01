@@ -28,6 +28,7 @@
     spotlight: { label: "Spotlight", desc: "Tinted page, pill label hero, dark feature tiles, colour band to finish.", header: "bar", hero: "chip", heading: "rule", bullet: "arrow", features: "tiles", stats: "cards", quote: "card", cta: "band", divider: "short", footer: "navy", btn: "solid", radius: 12, heroAlign: "left", page: "soft" },
     briefing: { label: "Briefing", desc: "Newsletter masthead, soft hero, bordered cards, side by side call to action.", header: "masthead", hero: "soft", heading: "rule", bullet: "square", features: "bordered", stats: "cards", quote: "serif", cta: "split", divider: "line", footer: "navy", btn: "solid", radius: 6, heroAlign: "left" },
     national: { label: "UAE National", desc: "For Eid Al Etihad, Flag Day and Commemoration Day: UAE flag stripe, Arabic greeting, geometric pattern on sand, in your brand colours.", header: "bar", hero: "national", heading: "rule", bullet: "dot", features: "bordered", stats: "cards", quote: "serif", cta: "navy", divider: "short", footer: "navy", btn: "solid", radius: 8, heroAlign: "center", page: "#F1EADC", seasonal: true },
+    unity: { label: "UAE Unity", desc: "Night-time UAE look: dark lattice banner, vertical flag band, large Arabic 55 and an Arabic greeting, in your brand colours.", header: "compact", hero: "unity", heading: "bar", bullet: "check", features: "tiles", stats: "big", quote: "card", cta: "band", divider: "short", footer: "navy", btn: "pill", radius: 12, heroAlign: "left", page: "soft", seasonal: true },
   };
   const STYLE_KEYS = Object.keys(STYLES);
   // Trend Radar rotates through the everyday designs only; seasonal ones are picked by hand.
@@ -152,6 +153,20 @@ ${b.text ? rich(b.text, T, base, T.ink, 16) : ""}${btn(false)}`, T.soft, `38px 4
 <table ${TBL} width="100%"><tr><td bgcolor="#ffffff" align="center" style="background:#ffffff;border-radius:12px;border:1px solid #E6DCC8;padding:30px 26px;text-align:center">
 ${ar}${kick(b.kicker, T.accent, "margin-bottom:12px")}<h1 class="h1" style="margin:0 0 14px;font-family:${FONT};font-size:32px;line-height:1.2;font-weight:bold;color:${T.navy}">${esc(b.title)}</h1>
 ${bar(56, 3, T.accent, true)}${b.text ? rich(b.text, T, base, T.ink, 16) : ""}${btn(false)}</td></tr></table></td></tr>`;
+      }
+      if (v === "unity") {
+        // Vertical red hoist band beside the banner; green, white and black run across the top; lattice pattern on navy.
+        const pat = base ? `background-image:url('${base}/email/lattice-${T.key}.png');background-repeat:repeat;` : "";
+        const num = b.num ? `<p dir="rtl" lang="ar" style="margin:0 0 4px;font-family:${ARFONT};font-size:84px;line-height:1.1;font-weight:bold;letter-spacing:0;color:${T.kicker}">${esc(b.num)}</p>` : "";
+        const ar = b.ar ? `<p dir="rtl" lang="ar" style="margin:0 0 18px;font-family:${ARFONT};font-size:26px;line-height:1.5;font-weight:bold;letter-spacing:0;color:#ffffff">${esc(b.ar)}</p>` : "";
+        const stripe = c => `<tr><td bgcolor="${c}" style="background:${c};height:6px;line-height:6px;font-size:1px">&nbsp;</td></tr>`;
+        return pic + `<tr><td style="padding:0"><table ${TBL} width="100%"><tr>
+<td width="22" bgcolor="${FLAG.red}" style="width:22px;background:${FLAG.red};font-size:1px">&nbsp;</td>
+<td valign="top" style="padding:0"><table ${TBL} width="100%">${stripe(FLAG.green)}${stripe("#ffffff")}${stripe(FLAG.black)}
+<tr><td class="px" bgcolor="${T.navy}" style="background:${T.navy};${pat}padding:38px 40px ${b.btn ? "42px" : "34px"};text-align:right">${num}${ar}
+<div style="text-align:left">${kick(b.kicker, T.kicker)}<h1 class="h1" style="margin:0 0 14px;font-family:${FONT};font-size:34px;line-height:1.15;font-weight:bold;color:#ffffff">${esc(b.title)}</h1>
+${b.text ? rich(b.text, T, base, T.onNavy, 16, true) : ""}${b.btn ? `<div style="padding-top:8px">${button(b, T, base, true, "left")}</div>` : ""}</div></td></tr></table></td>
+</tr></table></td></tr>`;
       }
       // navy (signature)
       return pic + row(`${kick(b.kicker, T.kicker || "#ffffff")}<h1 class="h1" style="margin:0 0 14px;font-family:${FONT};font-size:32px;line-height:1.2;font-weight:bold;color:#ffffff">${esc(b.title)}</h1>

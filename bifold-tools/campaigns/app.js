@@ -186,7 +186,7 @@
   };
   const ALIGN = [["center", "Centred"], ["left", "Left"]];
   const F = {
-    hero: [["ar", "Arabic line (optional, shown in the UAE National design)"], ["kicker", "Small label above the headline"], ["title", "Headline"], ["text", "Text", "area"], ["img", "Image above the banner (optional)", "img"], ["btn", "Button text"], ["url", "Button link"], ["align", "Alignment", "sel", ALIGN]],
+    hero: [["ar", "Arabic line (optional, shown in the UAE designs)"], ["num", "Large number (optional, UAE Unity design, e.g. ٥٥)"], ["kicker", "Small label above the headline"], ["title", "Headline"], ["text", "Text", "area"], ["img", "Image above the banner (optional)", "img"], ["btn", "Button text"], ["url", "Button link"], ["align", "Alignment", "sel", ALIGN]],
     heading: [["kicker", "Small label (optional)"], ["text", "Heading"], ["size", "Size", "sel", [["lg", "Large"], ["md", "Medium"]]], ["align", "Alignment", "sel", [["left", "Left"], ["center", "Centred"]]]],
     text: [["text", "Text", "area", null, true], ["align", "Alignment", "sel", [["left", "Left"], ["center", "Centred"]]]],
     image: [["img", "Image", "img"], ["alt", "Describe the image (for people who can't see it)"], ["url", "Link when clicked (optional)"], ["caption", "Caption (optional)"], ["w", "Width", "sel", [["inset", "Inside the margins"], ["full", "Full width"]]]],
@@ -287,6 +287,7 @@
       minimal: L(T.accent, 2) + L(w, 5, "border-bottom:1px solid " + T.line) + L(w, 12, `background:linear-gradient(${T.accent},${T.accent}) 2px 1px/6px 2px no-repeat, linear-gradient(${T.navy},${T.navy}) 2px 4px/75% 3px no-repeat, linear-gradient(${T.navy},${T.navy}) 2px 9px/40% 3px no-repeat, ${w}`) + L(w, 9, `background:repeating-linear-gradient(${w} 0 3px, ${T.line} 3px 4px)`) + L(T.soft, 6, `border-left:2px solid ${T.accent}`) + L(T.soft, 4),
       spotlight: L(w, 5) + L(T.navy, 14, `background:linear-gradient(90deg, ${T.navy} 4px, ${T.accent} 4px 14px, ${T.navy} 14px) top/100% 3px no-repeat, ${T.navy}`) + `<i class="cols">${L(T.navy, 8)}${L(T.navy2, 8)}${L(T.navy, 8)}</i>` + L(T.bold, 5),
       national: L(w, 5) + L("#111", 4, "background:linear-gradient(90deg,#EF3340 0 24%,transparent 24%),linear-gradient(#00843D 0 33%,#fff 33% 66%,#111 66%)") + L("#F7F2E8", 16, `background:radial-gradient(circle at 50% 50%, ${w} 0 40%, transparent 41%), repeating-linear-gradient(45deg,#F7F2E8 0 4px,#E6DCC8 4px 5px)`) + L(w, 6, "box-shadow:inset 0 0 0 1px " + T.line) + L(T.navy, 5),
+      unity: L(w, 5) + `<i class="cols" style="gap:0;height:22px"><i style="background:#EF3340;flex:0 0 5px;height:22px"></i><i style="flex:1;height:22px;background:linear-gradient(#00843D 0 2px,#fff 2px 4px,#111 4px 6px,${T.navy} 6px)"></i></i>` + `<i class="cols">${L(T.navy, 8)}${L(T.navy2, 8)}${L(T.navy, 8)}</i>` + L(T.accent, 5),
       briefing: L(w, 5) + L(T.navy2, 3) + L(T.soft, 12) + L(w, 4, `border-left:2px solid ${T.accent};box-shadow:inset 0 0 0 1px ${T.line}`) + L(w, 4, `border-left:2px solid ${T.accent2};box-shadow:inset 0 0 0 1px ${T.line}`) + L(T.navy, 5),
     };
     return `<span class="sk" style="background:${page}">${parts[k] || ""}</span>`;
@@ -785,7 +786,7 @@
     pNet = p.nets[0] || "linkedin"; pvNet = pNet;
     $("pTitle").value = p.title; $("pLink").value = p.link;
     $("cKick").value = p.card.kicker || ""; $("cHead").value = p.card.headline || ""; $("cSub").value = p.card.sub || "";
-    $("cLayout").innerHTML = ["navy", "light", "split", "bold", "national"].map(l => `<button type="button" data-v="${l}" aria-pressed="${l === (p.card.layout || "navy")}">${{ navy: "Classic", light: "Light", split: "Split", bold: "Bold", national: "UAE National" }[l]}</button>`).join("");
+    $("cLayout").innerHTML = ["navy", "light", "split", "bold", "national", "unity"].map(l => `<button type="button" data-v="${l}" aria-pressed="${l === (p.card.layout || "navy")}">${{ navy: "Classic", light: "Light", split: "Split", bold: "Bold", national: "UAE National", unity: "UAE Unity" }[l]}</button>`).join("");
     const tr = p.trend; $("pTrend").hidden = !tr;
     if (tr) $("pTrend").innerHTML = `<div><b>Drafted by Trend Radar</b> from ${esc(tr.vendorName)} news: <a href="${esc(tr.link)}" target="_blank" rel="noopener">${esc(tr.title)}</a>. Check every fact against the source before approving.</div>`;
     drawPost(); $("pSaved").textContent = "Saved";

@@ -15,7 +15,7 @@ const PAL = {
   techhub: { navy: "#003C50", navy2: "#0B4E63", deep: "#002A38", accent: "#28A08C", soft: "#E6F4F2", onNavy: "#BFDCE0", kicker: "#8FE0D0", bold: "#1E8573" },
 };
 const LAYOUTS = ["navy", "light", "split", "bold"]; // rotated automatically
-const ALL = [...LAYOUTS, "national"]; // "national" (UAE days) is chosen by hand
+const ALL = [...LAYOUTS, "national", "unity"]; // "national" (UAE days) is chosen by hand
 const AR_GREETING = "كل عام والإمارات بخير";
 
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -77,6 +77,25 @@ ${k ? `<text x="540" y="370" text-anchor="middle" ${font} font-weight="700" font
 <text ${font} font-weight="400" font-size="${s.size}" fill="#3C4B58" text-anchor="middle">${tspans(s.lines, 540, sy, Math.round(s.size * 1.4))}</text>
 <image href="${L}" x="${lx}" y="${830 - lh / 2}" width="${lw}" height="${lh}"/>
 <text x="540" y="1010" text-anchor="middle" ${font} font-weight="500" font-size="30" fill="${P.navy}">${esc(site)}</text>`;
+  } else if (layout === "unity") {
+    // Night look: lattice on navy, vertical red hoist band, green/white/black across the top, large Arabic 55.
+    const h = fit(o.headline, [66, 60, 54, 48], 820, 3, true);
+    const s = fit(o.sub, [30, 28, 26], 820, 2);
+    const ar = esc(o.ar || AR_GREETING);
+    const num = esc(o.num || "٥٥");
+    const lat = `<pattern id="l" width="64" height="64" patternUnits="userSpaceOnUse"><rect width="64" height="64" fill="${P.navy}"/><g stroke="${P.navy2}" stroke-width="1.6" fill="none"><path d="M0 32 L32 0 L64 32 L32 64 Z"/><path d="M16 32 L32 16 L48 32 L32 48 Z"/></g><circle cx="32" cy="32" r="2.2" fill="${P.navy2}"/></pattern>`;
+    const hy = 560 - (h.lines.length - 1) * 34;
+    const sy = hy + (h.lines.length - 1) * Math.round(h.size * 1.15) + 70;
+    body = `<defs>${lat}</defs><rect width="1080" height="1080" fill="url(#l)"/>
+<rect x="0" y="0" width="80" height="1080" fill="#EF3340"/><rect x="80" y="0" width="1000" height="22" fill="#00843D"/><rect x="80" y="22" width="1000" height="22" fill="#ffffff"/><rect x="80" y="44" width="1000" height="22" fill="#111111"/>
+<text x="990" y="330" text-anchor="end" direction="rtl" font-family="Cairo" font-weight="700" font-size="250" fill="${P.accent}" opacity=".9">${num}</text>
+<text x="990" y="410" text-anchor="end" direction="rtl" font-family="Cairo" font-weight="700" font-size="46" fill="#ffffff">${ar}</text>
+${k ? `<text x="150" y="${hy - h.size - 26}" ${font} font-weight="700" font-size="26" letter-spacing="4" fill="${P.kicker}">${esc(k)}</text>` : ""}
+<text ${font} font-weight="700" font-size="${h.size}" fill="#ffffff">${tspans(h.lines, 150, hy, Math.round(h.size * 1.15))}</text>
+<text ${font} font-weight="400" font-size="${s.size}" fill="${P.onNavy}">${tspans(s.lines, 150, sy, Math.round(s.size * 1.4))}</text>
+<rect x="150" y="${900 - lh / 2 - 22}" rx="16" width="${lw + 44}" height="${lh + 44}" fill="#ffffff"/>
+<image href="${L}" x="172" y="${900 - lh / 2}" width="${lw}" height="${lh}"/>
+<text x="990" y="912" text-anchor="end" ${font} font-weight="500" font-size="30" fill="#ffffff">${esc(site)}</text>`;
   } else if (layout === "light") {
     const h = fit(o.headline, [76, 70, 64, 58, 52], TW - 40, 5, true);
     const s = fit(o.sub, [34, 31, 28], TW - 40, 3);

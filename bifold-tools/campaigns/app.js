@@ -904,7 +904,7 @@
     if (!p.nets.includes(n)) { $("pPrev").innerHTML = `<div class="empty">Choose at least one network.</div>`; return; }
     const acc = SOC.connected[n], name = (acc && acc.name) || BOOT.brand.name, logo = `/email/${BOOT.co}.png`;
     const raw = String(p.texts[n] || ""), cut = { linkedin: 210, instagram: 125, facebook: 480 }[n];
-    const fmt = s => esc(s).replace(/(#\w+)/g, '<span class="hl">$1</span>').replace(/(https?:\/\/[^\s<]+)/g, '<span class="hl">$1</span>').replace(/\n/g, "<br>");
+    const fmt = s => esc(s).replace(/(^|[^&\w])(#\w+)/g, '$1<span class="hl">$2</span>').replace(/(https?:\/\/[^\s<]+)/g, '<span class="hl">$1</span>').replace(/\n/g, "<br>");
     const body = cut && raw.length > cut ? `${fmt(raw.slice(0, cut))}<span class="more">… see more</span><details><summary>Show full text</summary>${fmt(raw.slice(cut))}</details>` : fmt(raw);
     const img = p.image ? `<img class="pi" src="${esc(p.image)}" alt="">` : n === "instagram" ? `<div class="pi empty">Instagram needs an image</div>` : "";
     const head = sub => `<div class="ph2"><img src="${esc(logo)}" alt=""><div><b>${esc(name)}</b><span>${sub}</span></div></div>`;

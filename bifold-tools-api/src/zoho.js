@@ -108,6 +108,10 @@ module.exports = function makeZoho(H) {
   }
 
   // ---------- invoice ----------
+  // PINT AE needs a UN/CEFACT unit code on every line. Our free-text units map to the common ones; anything else is "one" (C62).
+  const UNITS = [[/^(pc|pcs|piece|pieces|nos?|no\.|each|ea|unit|units|qty|)$/i, "H87"], [/^(hr|hrs|hour|hours)$/i, "HUR"], [/^(day|days)$/i, "DAY"], [/^(month|months|mo)$/i, "MON"],
+    [/^(year|years|yr|yrs)$/i, "ANN"], [/^(kg|kgs)$/i, "KGM"], [/^(m|mtr|mtrs|meter|meters|metre|metres)$/i, "MTR"], [/^(box|boxes)$/i, "BX"], [/^(set|sets)$/i, "SET"], [/^(lot|lots|ls|lump ?sum|job)$/i, "C62"]];
+  const unitCode = u => { const t = String(u || "").trim(); const m = UNITS.find(([re]) => re.test(t)); return m ? m[1] : "C62"; };
   function invoiceBody(d, custId, taxes, emirate) {
     const lines = d.lines || [];
     if (!lines.length) fail(400, "This invoice has no lines.");
@@ -115,7 +119,7 @@ module.exports = function makeZoho(H) {
       customer_id: custId, invoice_number: d.number, date: d.date, due_date: d.dueDate || d.date, reference_number: clean(d.poRef || d.ref, 50) || undefined,
       place_of_supply: emirateCode(emirate) || undefined, is_inclusive_tax: false, notes: clean(d.notes, 2000) || undefined, terms: clean(d.terms, 2000) || undefined,
       line_items: lines.map(l => ({ name: clean(l.name, 100), description: clean(l.description, 2000) || undefined, quantity: num(l.qty), rate: num(l.rate),
-        discount: num(l.discPct) ? `${num(l.discPct)}%` : undefined, tax_id: taxIdFor(taxes, l.vat), unit: clean(l.unit, 20) || undefined })),
+        discount: num(l.discPct) ? `${num(l.discPct)}%` : undefined, tax_id: taxIdFor(taxes, l.vat), unit: clean(l.unit, 20) || undefined, unitkey_code: unitCode(l.unit) })),
     };
     // Customers with no TRN can't receive through Peppol: Zoho routes them to the predefined "not subject" Peppol ID.
     if (!d.contactTrn) body.registration_details = { electronic_address_value: PEPPOL_NOT_IN_SCOPE };

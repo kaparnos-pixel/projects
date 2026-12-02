@@ -540,19 +540,20 @@ async function zohoCard(d, el) {
   const show = r => {
     const L = r.link, P = D.perms;
     if (!r.configured) bd.innerHTML = `<div class="hint" style="margin:0">Zoho isn't connected for this company yet. Missing settings: <span class="mono">${esc(r.missing.join(", "))}</span>.</div>`;
-    else if (!L) bd.innerHTML = `<div class="hint" style="margin:0 0 8px">Not in Zoho yet. Sending it as a draft lets you check it in Zoho Books. Nothing is reported to the FTA until you push it.</div><div class="acts2"><button type="button" class="primary" data-z="draft">Send to Zoho as draft</button>${P.full ? `<button type="button" data-z="test">Test connection</button>` : ""}</div>`;
+    else if (!L) bd.innerHTML = `<div class="hint" style="margin:0 0 8px">${d.type === "creditnote" ? "Its invoice must be in Zoho first. " : ""}Not in Zoho yet. Sending it as a draft lets you check it in Zoho Books. Nothing is reported to the FTA until you push it.</div><div class="acts2"><button type="button" class="primary" data-z="draft">Send to Zoho as draft</button>${P.full ? `<button type="button" data-z="test">Test connection</button>` : ""}</div>`;
     else {
       const pushed = L.zohoStatus && L.zohoStatus !== "draft";
       const diff = Math.abs(L.zohoTotal - d.total) > 0.01;
       bd.innerHTML = `<div class="kv"><span>Zoho invoice</span><b>${esc(L.zohoNo)} · ${esc(L.zohoStatus)}</b><span>Zoho total</span><b>${aed(L.zohoTotal)}${diff ? ` <span style="color:var(--bad)">(ours ${aed(d.total)})</span>` : " ✓"}</b>
         <span>E-invoice</span><b>${esc(L.einvStatus || (pushed ? "checking" : "not pushed"))}</b>${L.einvUuid ? `<span>UUID</span><b class="mono" style="font-size:11px;word-break:break-all">${esc(L.einvUuid)}</b>` : ""}${L.pushedAt ? `<span>Pushed</span><b>${fd(L.pushedAt)} by ${esc(String(L.pushedBy).split("@")[0])}</b>` : ""}</div>
         ${L.einvMsg ? `<div class="note bad" style="margin:8px 0">${esc(L.einvMsg)}</div>` : ""}
-        <div class="acts2" style="margin-top:8px">${!pushed ? `<button type="button" data-z="draft">Send again (replace draft)</button>${P.full && !diff ? `<button type="button" class="primary" data-z="push">Push e-invoice</button>` : ""}` : ""}<button type="button" data-z="refresh">Refresh status</button></div>`;
+        <div class="acts2" style="margin-top:8px">${!pushed ? `<button type="button" data-z="draft">Send again (replace draft)</button>${P.full && !diff && r.live ? `<button type="button" class="primary" data-z="push">Push e-invoice</button>` : ""}` : ""}<button type="button" data-z="refresh">Refresh status</button></div>
+        ${!pushed && !r.live ? `<div class="hint" style="margin:8px 0 0">Pushing is switched off until e-invoicing goes live${r.goLive ? " on " + fd(r.goLive) : " (no go-live date set yet, Books > Settings)"}. Drafts in Zoho are safe to test with.</div>` : ""}`;
     }
     bd.querySelectorAll("[data-z]").forEach(b => b.onclick = () => run(b.dataset.z, b));
   };
   const run = async (step, b) => {
-    if (step === "push" && !await ask(`Push e-invoice ${d.number}?`, `Zoho validates it and sends it to ${d.contactName} through Peppol, and it is reported to the FTA. This can't be undone: after this, corrections are made with a credit note.`, { okText: "Push to Peppol" })) return;
+    if (step === "push" && !await ask(`Push e-invoice ${d.number}?`, `Zoho validates it and sends it to ${d.contactName} through Peppol, and it is reported to the FTA. This can't be undone${d.type === "invoice" ? ": after this, corrections are made with a credit note" : ""}.`, { okText: "Push to Peppol" })) return;
     busy(b, true);
     try {
       if (step === "test") { const r = await api("GET", "zoho/test"); toast(r.configured ? `Connected to ${r.org.name || "Zoho"} (${r.org.id}). VAT taxes: ${r.taxes.map(t => t.name + " " + t.pct + "%").join(", ") || "none"}.` : "Missing settings: " + r.missing.join(", "), !r.configured); busy(b, false); return; }
@@ -655,7 +656,7 @@ async function docView(id) {
       <section class="card"><header><h2>${st(d.view)}</h2><span class="muted" style="font-size:12px">${d.sentAt ? "Sent " + fd(d.sentAt) : ""}</span></header><div class="bd acts2">${A.map(([l, k, p, x]) => `<button type="button" data-a="${k}" class="${p ? "primary" : x ? "danger" : ""}">${esc(l)}</button>`).join("")}</div></section>
       ${D.perms.inventory && ["quote", "dc", "invoice"].includes(d.type) && d.status !== "void" ? `<section class="card" id="stockCard"><header><h2>Stock</h2></header><div class="bd hint">Checking stock…</div></section>` : ""}
       ${attachCard(d)}
-      ${tp === "invoice" && posted && W ? `<section class="card" id="zohoCard"><header><h2>E-invoicing<span>Zoho Books (ASP)</span></h2></header><div class="bd hint">Checking Zoho…</div></section>` : ""}
+      ${["invoice", "creditnote"].includes(tp) && posted && W ? `<section class="card" id="zohoCard"><header><h2>E-invoicing<span>Zoho Books (ASP)</span></h2></header><div class="bd hint">Checking Zoho…</div></section>` : ""}
       ${W ? "" : `<div class="note" style="margin-bottom:14px"><b>View only</b>You can open, preview and download this document but not change it.</div>`}<section class="card"${W ? "" : " hidden"}><header><h2>Internal notes<span>team only, never printed</span></h2></header><div class="bd" style="display:grid;gap:8px"><textarea id="inote" rows="3" maxlength="3000" placeholder="e.g. Customer asked for delivery on Sunday; PO copy received by email">${esc(d.internalNote || "")}</textarea>
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="hint" style="margin:0">${d.internalBy ? `Last edited by ${esc(String(d.internalBy).split("@")[0])} on ${fd(d.internalAt)}` : "Editable at any time, even after issue."}</span><button type="button" id="inoteSave">Save note</button></div></div></section>
       ${["invoice", "bill", "creditnote", "vendorcredit", "receipt", "payment"].includes(tp) && posted ? `<section class="card"><header><h2>Balance</h2></header><div class="bd kv"><span>Total</span><b>${aed(d.total || d.amount)}</b><span>${["invoice", "bill"].includes(tp) ? "Paid / credited" : "Applied"}</span><b>${aed(["invoice", "bill"].includes(tp) ? d.paid : (d.total || d.amount) - d.balance)}</b><span>${["invoice", "bill"].includes(tp) ? "Balance due" : "Unapplied"}</span><b>${aed(d.balance)}</b></div></section>` : ""}
@@ -1242,6 +1243,31 @@ function reportsHome() {
 }
 
 /* ---------- settings ---------- */
+// E-invoicing settings: connection, go-live switch, teaching Books Zoho's VAT treatments, importing supplier e-invoices.
+async function zohoSettings(el) {
+  let z; try { z = await api("GET", "zoho/settings"); } catch (e) { el.innerHTML = `<h2>E-invoicing (Zoho Books as ASP)</h2><div class="note bad">${esc(e.message)}</div>`; return; }
+  const P = D.perms, V = z.vat || {};
+  const row = (k, label) => `<tr><td><b>${k}</b> ${label}</td><td>${V[k] ? `${esc(V[k].tax || "no tax")}${V[k].fields.length ? ` <span class="muted">(${esc(V[k].fields.join(", "))})</span>` : ""}<div class="s">learned from ${esc(V[k].from)}</div>` : k === "SR" || k === "ZR" ? `<span class="muted">Zoho's ${k === "SR" ? "5%" : "0%"} tax (automatic)</span>` : `<span style="color:var(--bad)">not learned yet</span>`}</td></tr>`;
+  el.innerHTML = `<h2>E-invoicing (Zoho Books as ASP)</h2>
+    <div class="check">${z.configured ? `<div class="ok"><i>✓</i><span>Zoho settings are in place (data centre zoho.${esc(z.dc)}). <a href="#" id="zT">Test connection</a></span></div>` : `<div class="no"><i>✗</i><span>Missing settings on the Static Web App: <span class="mono">${esc(z.missing.join(", "))}</span></span></div>`}
+      <div class="${z.live ? "ok" : "wa"}"><i>${z.live ? "✓" : "!"}</i><span>${z.live ? `Live since ${fd(z.goLive)}: invoices and credit notes can be pushed.` : z.goLive ? `Pushing switches on ${fd(z.goLive)}. Until then only drafts go to Zoho.` : "No go-live date: pushing is off and only drafts go to Zoho."}</span></div></div>
+    <div class="fields" style="align-items:end"><label><span class="lbl">Go-live date (pushing allowed from)</span><input type="date" id="zGo" value="${esc(z.goLive)}" ${P.manager ? "" : "disabled"}></label>${P.manager ? `<button type="button" id="zGoSave">Save go-live date</button>` : `<span class="hint">Only a manager can change it.</span>`}</div>
+    <h3 style="margin:18px 0 6px">VAT treatments in Zoho</h3>
+    <table class="list compact nohover"><tbody>${row("SR", "standard rated 5%")}${row("ZR", "zero rated")}${row("EX", "exempt")}${row("OS", "out of scope")}${row("DR", "domestic reverse charge")}</tbody></table>
+    <p class="hint">Teach Books Zoho's VAT treatments once: in Zoho Books create a <b>draft</b> invoice (never push it) with one line per treatment, named so the first word is the code, e.g. "EX exempt test", "OS out of scope test", "DR reverse charge test". On each line choose the matching treatment in Zoho's own screen, save it as a draft, and enter its number here. Books copies the fields Zoho used. Delete the sample afterwards.</p>
+    <div class="fields" style="align-items:end"><label><span class="lbl">Zoho sample invoice number</span><input id="zNo" maxlength="50" placeholder="e.g. INV-SAMPLE-1"></label><button type="button" id="zLearn">Learn from this invoice</button></div>
+    <h3 style="margin:18px 0 6px">Supplier e-invoices</h3>
+    <p class="hint">E-invoices your suppliers send through Peppol arrive in Zoho (Purchases, Received e-Invoices). Convert them to bills there, then import them here: each becomes a <b>draft</b> bill matched to the supplier by TRN (a new supplier is added if needed), for you to check accounts and VAT and post. Each Zoho bill is imported once.${z.lastImport ? `<br>Last import ${fd(z.lastImport.at)} by ${esc(String(z.lastImport.by).split("@")[0])}: ${esc(z.lastImport.summary)}.` : ""}</p>
+    <div class="fields" style="align-items:end"><label><span class="lbl">Bills dated from</span><input type="date" id="zSince" value="${addDays(today(), -60)}"></label><button type="button" id="zImp"${z.configured ? "" : " disabled"}>Import supplier e-invoices</button></div>
+    <div id="zImpOut"></div>`;
+  const go = (id, fn) => { const b = $(id); if (b) b.onclick = async e => { e.preventDefault(); busy(b, true); try { await fn(); } catch (err) { toast(err.message, 1); } busy(b, false); }; };
+  go("zT", async () => { const r = await api("GET", "zoho/test"); toast(`Connected to ${r.org.name || "Zoho"} (${r.org.id}). VAT taxes: ${r.taxes.map(t => t.name + " " + t.pct + "%").join(", ") || "none"}.`); });
+  go("zGoSave", async () => { const v = $("zGo").value; if (v && v <= today() && !await ask("Switch pushing on now?", "From this date anyone with full Books access can push invoices and credit notes, which reports them to the FTA.", { okText: "Set date" })) return; await api("PUT", "zoho/golive", { date: v }); toast(v ? "Go-live date saved." : "Go-live date cleared: pushing is off."); zohoSettings(el); });
+  go("zLearn", async () => { const r = await api("POST", "zoho/learn", { number: $("zNo").value }); toast("Learned: " + r.learned.join("; ")); zohoSettings(el); });
+  go("zImp", async () => { const r = await api("POST", "zoho/import-bills", { since: $("zSince").value }); await load(); toast(r.summary, r.failed.length > 0);
+    $("zImpOut").innerHTML = (r.created.length || r.failed.length) ? `<table class="list compact"><tbody>${r.created.map(c => `<tr><td><a href="#/doc/${c.id}">Draft bill ${esc(c.ref)}</a></td><td>${esc(c.supplier)}</td><td class="r mono">${aed(c.ourTotal)}${Math.abs(c.ourTotal - c.total) > 0.01 ? ` <span style="color:var(--bad)">(Zoho ${aed(c.total)})</span>` : ""}</td></tr>`).join("")}${r.failed.map(f => `<tr><td>${esc(f.ref)}</td><td>${esc(f.supplier)}</td><td style="color:var(--bad)">${esc(f.error)}</td></tr>`).join("")}</tbody></table>` : ""; });
+}
+
 function settingsView() {
   const s = D.settings, P = D.perms;
   const custs = D.customers, noTrn = custs.filter(c => !c.trn), noAddr = custs.filter(c => !c.address);
@@ -1289,7 +1315,9 @@ function settingsView() {
         ${chk(!!s.lockDate, s.lockDate ? `Books locked up to ${fd(s.lockDate)}` : "No lock date yet: lock each VAT period after filing", true)}
         ${chk(false, "E-invoicing (businesses under AED 50M revenue): appoint an FTA Accredited Service Provider by 31 Mar 2027; e-invoices become mandatory from 1 Jul 2027. Every invoice here already carries the data an ASP needs (TRNs, addresses, line VAT, sequential numbers).", true)}
       </div></section>
-      <div class="err" id="err"></div><div class="edfoot"><button type="submit" class="primary" id="save">Save settings</button></div></form>`, "settings");
+      <div class="err" id="err"></div><div class="edfoot"><button type="submit" class="primary" id="save">Save settings</button></div></form>
+    ${P.full ? `<section class="panel settings" id="zSet" style="margin-top:18px"><h2>E-invoicing (Zoho Books as ASP)</h2><div class="hint">Loading…</div></section>` : ""}`, "settings");
+  if ($("zSet")) zohoSettings($("zSet"));
   // Managers tick who may edit issued invoices, from the people with Books sales access.
   if (P.manager) fetch("/api/access", { cache: "no-store" }).then(r => r.ok ? r.json() : Promise.reject()).then(a => {
     const ppl = (a.users || []).filter(u => u.isManager || (u.sections || []).some(k => k === "books" || k === "bk_sales"));

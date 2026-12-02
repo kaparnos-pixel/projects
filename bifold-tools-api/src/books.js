@@ -1217,6 +1217,12 @@ module.exports = function makeBooks(H) {
   async function route(method, seg, user, body) {
     const [a, id, sub] = seg;
     if (a === "zoho" && id === "test" && method === "GET") { needAcct(user); return Z.test(coOf(user)); }
+    if (a === "zoho" && id === "settings" && method === "GET") { needAcct(user); return Z.settingsOut(coOf(user)); }
+    if (a === "zoho" && id === "golive" && method === "PUT") return Z.setGoLive(user, coOf(user), body && body.date);
+    if (a === "zoho" && id === "learn" && method === "POST") { needAcct(user); return Z.learn(user, coOf(user), body && body.number); }
+    if (a === "zoho" && id === "import-bills" && method === "POST") { needArea(user, "purch"); needWrite(user, "bill");
+      return Z.importBills(user, coOf(user), { vendors: vendorsOf, addVendor, createBill: createDoc,
+        billExists: async (co, vid, ref) => (await allDocs(co)).some(x => x.type === "bill" && x.status !== "void" && x.contactId === vid && String(x.ref).toLowerCase() === String(ref).toLowerCase()) }, body && body.since); }
     if (a === "bootstrap" && method === "GET") return bootstrap(user);
     if (a === "settings" && method === "PUT") return saveSettings(user, body);
     if (a === "ct" && method === "PUT") return saveCt(user, body);
@@ -1266,12 +1272,12 @@ module.exports = function makeBooks(H) {
   async function zohoDoc(user, id, method, body) {
     const co = coOf(user);
     const d = await getDoc(user, id);
-    if (d.type !== "invoice") fail(400, "Only tax invoices can be sent to Zoho for now. Credit notes come next.");
+    if (d.type !== "invoice" && d.type !== "creditnote") fail(400, "Only tax invoices and tax credit notes go to Zoho.");
     if (method === "GET") return Z.status(co, d);
     const step = String(body && body.step || "");
     if (step === "refresh") return Z.refresh(user, co, d);
-    if (d.status !== "posted") fail(400, "Issue the invoice first, so it has its tax invoice number.");
-    if (step === "draft") { needWrite(user, "invoice"); return Z.draft(user, co, d, await contactFor(user, "customer", d.contactId)); }
+    if (d.status !== "posted") fail(400, "Issue it first, so it has its tax invoice / credit note number.");
+    if (step === "draft") { needWrite(user, d.type); return Z.draft(user, co, d, await contactFor(user, "customer", d.contactId)); }
     if (step === "push") { needAcct(user); return Z.push(user, co, d, body); }
     fail(400, "Unknown Zoho step.");
   }

@@ -396,7 +396,7 @@ module.exports = function makeBooks(H) {
     if (kind === "customer") {
       const e = await getOrNull(await table("customers"), "customer", id);
       if (!e || rowCo(e) !== coOf(user)) fail(400, "That customer is no longer in the customer list. Choose another.");
-      return { id, name: e.name, trn: e.trn || "", address: [e.address, e.emirate].filter(Boolean).join(", "), emirate: e.emirate || "", email: e.email || "", phone: e.phone || "", attention: e.contactName || "" };
+      return { id, name: e.name, trn: e.trn || "", address: [e.address, e.emirate].filter(Boolean).join(", "), street: e.address || "", emirate: e.emirate || "", email: e.email || "", phone: e.phone || "", attention: e.contactName || "" };
     }
     const e = await getOrNull(await table("suppliers"), "supplier", id);
     if (!e || rowCo(e) !== coOf(user)) fail(400, "That supplier is no longer in the supplier list. Choose another.");

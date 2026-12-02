@@ -120,25 +120,34 @@ module.exports = function makeZoho(H) {
   const EMIRATE = { "Abu Dhabi": "AB", "Ajman": "AJ", "Dubai": "DU", "Fujairah": "FU", "Ras Al Khaimah": "RA", "Sharjah": "SH", "Umm Al Quwain": "UM" };
   const emirateCode = e => EMIRATE[e] || EMIRATE[Object.keys(EMIRATE).find(k => k.toLowerCase() === String(e || "").trim().toLowerCase())] || "";
   const placeFields = em => ({ country_code: emirateCode(em) || "AE", place_of_supply: "AE" });
+  // Our Books is the master for customer details: every send brings the Zoho contact up to date (name, TRN, VAT treatment,
+  // address, place of supply), so a change in Books reaches the next e-invoice.
+  function contactBody(c, emirate) {
+    const em = String(emirate || c.emirate || "").trim();
+    const body = { contact_name: c.name, company_name: c.name,
+      billing_address: { address: clean(c.street || c.address, 500), city: em || undefined, state: em || undefined, country: "United Arab Emirates" }, ...placeFields(em) };
+    if (c.trn) { body.tax_treatment = "vat_registered"; body.tax_reg_no = c.trn; } else body.tax_treatment = "vat_not_registered";
+    return body;
+  }
   async function contactId(co, c, user, emirate) {
+    if (c.trn && !clean(c.street || c.address, 500).replace(/[\s,]/g, "")) fail(400, `${c.name} has no address in Books. Add it to the customer (street and emirate) so it appears on the e-invoice, then send again.`);
     const lk = await getLink(co, "c-" + c.id);
-    if (lk && lk.zohoId && lk.placeV === 2) return lk.zohoId; // links made before the country_code fix get updated once
-    const found = await z(co, "GET", "/contacts", { query: { contact_type: "customer", search_text: c.name.slice(0, 100) } });
-    const norm = s => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-    let m = (found.contacts || []).find(x => c.trn && String(x.tax_reg_no || "") === c.trn) || (found.contacts || []).find(x => norm(x.contact_name) === norm(c.name));
-    if (lk && lk.zohoId && !m) m = { contact_id: lk.zohoId };
-    if (!m) {
-      const body = { contact_name: c.name, company_name: c.name, contact_type: "customer", billing_address: { address: c.address.slice(0, 500) } };
-      if (c.trn) { body.tax_treatment = "vat_registered"; body.tax_reg_no = c.trn; } else body.tax_treatment = "vat_not_registered";
-      if (c.email) body.contact_persons = [{ first_name: (c.attention || c.name).slice(0, 100), email: c.email, phone: c.phone || undefined, is_primary_contact: true }];
-      m = (await z(co, "POST", "/contacts", { body: { ...body, ...placeFields(emirate) } })).contact;
-    } else {
-      // An existing Zoho contact (or one created before this fix) may have no place of supply yet.
-      const full = (await z(co, "GET", `/contacts/${m.contact_id}`)).contact || {};
-      await z(co, "PUT", `/contacts/${m.contact_id}`, { body: { contact_name: full.contact_name || c.name, ...placeFields(emirate) } });
+    let id = lk && lk.zohoId;
+    if (id && (await z(co, "GET", `/contacts/${id}`, { soft: true })).error) id = ""; // deleted in Zoho: find or create again
+    if (!id) {
+      const found = await z(co, "GET", "/contacts", { query: { contact_type: "customer", search_text: c.name.slice(0, 100) } });
+      const norm = s => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+      const m = (found.contacts || []).find(x => c.trn && String(x.tax_reg_no || "") === c.trn) || (found.contacts || []).find(x => norm(x.contact_name) === norm(c.name));
+      if (m) id = String(m.contact_id);
     }
-    await setLink(co, "c-" + c.id, { zohoId: String(m.contact_id), name: c.name, placeV: 2, by: user.email });
-    return String(m.contact_id);
+    const body = contactBody(c, emirate);
+    if (id) await z(co, "PUT", `/contacts/${id}`, { body });
+    else {
+      if (c.email) body.contact_persons = [{ first_name: (c.attention || c.name).slice(0, 100), email: c.email, phone: c.phone || undefined, is_primary_contact: true }];
+      id = String((await z(co, "POST", "/contacts", { body: { ...body, contact_type: "customer" } })).contact.contact_id);
+    }
+    await setLink(co, "c-" + c.id, { zohoId: id, name: c.name, by: user.email });
+    return id;
   }
 
   // ---------- invoices and credit notes ----------
@@ -201,7 +210,8 @@ module.exports = function makeZoho(H) {
       const cur = await z(co, "GET", `${K.path}/${lk.zohoId}`, { soft: true });
       const c = cur[K.key];
       if (c && c.status !== "draft") fail(400, `${K.label} ${d.number} is already ${c.status} in Zoho, so it can't be replaced. Use Refresh status.`);
-      doc = c ? (await z(co, "PUT", `${K.path}/${lk.zohoId}`, { query: q, body }))[K.key] : null;
+      // Zoho copies the customer's address onto a document when it is created, so a replaced draft is deleted and made again.
+      if (c) await z(co, "DELETE", `${K.path}/${lk.zohoId}`);
     }
     if (!doc) doc = (await z(co, "POST", K.path, { query: q, body }))[K.key];
     await setLink(co, "d-" + d.id, { zohoId: String(doc[K.id]), zohoNo: doc[K.no], zohoStatus: doc.status, zohoTotal: num(doc.total), ourTotal: num(d.total), number: d.number, kind: d.type, by: user.email, einvMsg: "" });

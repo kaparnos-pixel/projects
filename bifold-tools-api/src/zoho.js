@@ -80,18 +80,15 @@ module.exports = function makeZoho(H) {
   }
 
   // ---------- customer ----------
-  // Zoho's UAE edition needs a place of supply on every contact. Its emirate codes:
+  // Zoho's UAE edition needs a place of supply on every contact. Per the API reference the emirate goes in the contact's
+  // "country_code" (which Zoho treats as the place of supply), "place_of_supply" on a contact takes the GCC country (AE),
+  // and an invoice's "place_of_supply" takes the emirate code.
   const EMIRATE = { "Abu Dhabi": "AB", "Ajman": "AJ", "Dubai": "DU", "Fujairah": "FU", "Ras Al Khaimah": "RA", "Sharjah": "SH", "Umm Al Quwain": "UM" };
-  // Try the emirate code first, then the country code "AE" (the API reference lists both forms).
-  async function withPlace(co, method, path, body, emirate) {
-    const tries = [...new Set([EMIRATE[emirate], "AE"].filter(Boolean))];
-    let last;
-    for (const code of tries) { last = await z(co, method, path, { body: { ...body, place_of_supply: code }, soft: true }); if (!last.error) return last; }
-    fail(400, `Zoho: ${last.error}`);
-  }
+  const emirateCode = e => EMIRATE[e] || EMIRATE[Object.keys(EMIRATE).find(k => k.toLowerCase() === String(e || "").trim().toLowerCase())] || "";
+  const placeFields = em => ({ country_code: emirateCode(em) || "AE", place_of_supply: "AE" });
   async function contactId(co, c, user, emirate) {
     const lk = await getLink(co, "c-" + c.id);
-    if (lk && lk.zohoId && lk.placeOk) return lk.zohoId;
+    if (lk && lk.zohoId && lk.placeV === 2) return lk.zohoId; // links made before the country_code fix get updated once
     const found = await z(co, "GET", "/contacts", { query: { contact_type: "customer", search_text: c.name.slice(0, 100) } });
     const norm = s => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
     let m = (found.contacts || []).find(x => c.trn && String(x.tax_reg_no || "") === c.trn) || (found.contacts || []).find(x => norm(x.contact_name) === norm(c.name));
@@ -100,23 +97,23 @@ module.exports = function makeZoho(H) {
       const body = { contact_name: c.name, company_name: c.name, contact_type: "customer", billing_address: { address: c.address.slice(0, 500) } };
       if (c.trn) { body.tax_treatment = "vat_registered"; body.tax_reg_no = c.trn; } else body.tax_treatment = "vat_not_registered";
       if (c.email) body.contact_persons = [{ first_name: (c.attention || c.name).slice(0, 100), email: c.email, phone: c.phone || undefined, is_primary_contact: true }];
-      m = (await withPlace(co, "POST", "/contacts", body, emirate)).contact;
+      m = (await z(co, "POST", "/contacts", { body: { ...body, ...placeFields(emirate) } })).contact;
     } else {
-      // An existing Zoho contact may have no place of supply yet.
+      // An existing Zoho contact (or one created before this fix) may have no place of supply yet.
       const full = (await z(co, "GET", `/contacts/${m.contact_id}`)).contact || {};
-      if (!full.place_of_supply) await withPlace(co, "PUT", `/contacts/${m.contact_id}`, { contact_name: full.contact_name || c.name }, emirate);
+      await z(co, "PUT", `/contacts/${m.contact_id}`, { body: { contact_name: full.contact_name || c.name, ...placeFields(emirate) } });
     }
-    await setLink(co, "c-" + c.id, { zohoId: String(m.contact_id), name: c.name, placeOk: true, by: user.email });
+    await setLink(co, "c-" + c.id, { zohoId: String(m.contact_id), name: c.name, placeV: 2, by: user.email });
     return String(m.contact_id);
   }
 
   // ---------- invoice ----------
-  function invoiceBody(d, custId, taxes) {
+  function invoiceBody(d, custId, taxes, emirate) {
     const lines = d.lines || [];
     if (!lines.length) fail(400, "This invoice has no lines.");
     const body = {
       customer_id: custId, invoice_number: d.number, date: d.date, due_date: d.dueDate || d.date, reference_number: clean(d.poRef || d.ref, 50) || undefined,
-      is_inclusive_tax: false, notes: clean(d.notes, 2000) || undefined, terms: clean(d.terms, 2000) || undefined,
+      place_of_supply: emirateCode(emirate) || undefined, is_inclusive_tax: false, notes: clean(d.notes, 2000) || undefined, terms: clean(d.terms, 2000) || undefined,
       line_items: lines.map(l => ({ name: clean(l.name, 100), description: clean(l.description, 2000) || undefined, quantity: num(l.qty), rate: num(l.rate),
         discount: num(l.discPct) ? `${num(l.discPct)}%` : undefined, tax_id: taxIdFor(taxes, l.vat), unit: clean(l.unit, 20) || undefined })),
     };
@@ -129,7 +126,7 @@ module.exports = function makeZoho(H) {
     const taxes = await taxesFor(co);
     invoiceBody(d, "check", taxes); // checks every line's VAT treatment before anything is created in Zoho
     const custId = await contactId(co, customer, user, customer.emirate || d.placeOfSupply || d.emirate);
-    const body = invoiceBody(d, custId, taxes);
+    const body = invoiceBody(d, custId, taxes, d.placeOfSupply || customer.emirate || d.emirate);
     const lk = await getLink(co, "d-" + d.id);
     let inv;
     if (lk && lk.zohoId) {

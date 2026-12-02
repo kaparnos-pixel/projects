@@ -125,7 +125,7 @@ module.exports = function makeZoho(H) {
   function contactBody(c, emirate) {
     const em = String(emirate || c.emirate || "").trim();
     const body = { contact_name: c.name, company_name: c.name,
-      billing_address: { address: clean(c.street || c.address, 500), city: em || undefined, state: em || undefined, country: "United Arab Emirates" }, ...placeFields(em) };
+      billing_address: { address: clean(c.street || c.address, 500), state: em || undefined, country: "United Arab Emirates" }, ...placeFields(em) };
     if (c.trn) { body.tax_treatment = "vat_registered"; body.tax_reg_no = c.trn; } else body.tax_treatment = "vat_not_registered";
     return body;
   }

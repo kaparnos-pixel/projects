@@ -532,6 +532,39 @@ function revisionsHtml(d) {
   return `<h4 style="margin:18px 0 6px">Changes after issue</h4><div class="revs">${rows}</div>`;
 }
 
+/* ---------- e-invoicing through Zoho Books ---------- */
+// Step 1 sends the issued invoice to Zoho as a draft (nothing reaches Peppol or the FTA). Step 2 pushes it, which reports it
+// to the FTA and can't be undone, so it asks first and needs full Books access.
+async function zohoCard(d, el) {
+  const bd = el.querySelector(".bd");
+  const show = r => {
+    const L = r.link, P = D.perms;
+    if (!r.configured) bd.innerHTML = `<div class="hint" style="margin:0">Zoho isn't connected for this company yet. Missing settings: <span class="mono">${esc(r.missing.join(", "))}</span>.</div>`;
+    else if (!L) bd.innerHTML = `<div class="hint" style="margin:0 0 8px">Not in Zoho yet. Sending it as a draft lets you check it in Zoho Books. Nothing is reported to the FTA until you push it.</div><div class="acts2"><button type="button" class="primary" data-z="draft">Send to Zoho as draft</button>${P.full ? `<button type="button" data-z="test">Test connection</button>` : ""}</div>`;
+    else {
+      const pushed = L.zohoStatus && L.zohoStatus !== "draft";
+      const diff = Math.abs(L.zohoTotal - d.total) > 0.01;
+      bd.innerHTML = `<div class="kv"><span>Zoho invoice</span><b>${esc(L.zohoNo)} · ${esc(L.zohoStatus)}</b><span>Zoho total</span><b>${aed(L.zohoTotal)}${diff ? ` <span style="color:var(--bad)">(ours ${aed(d.total)})</span>` : " ✓"}</b>
+        <span>E-invoice</span><b>${esc(L.einvStatus || (pushed ? "checking" : "not pushed"))}</b>${L.einvUuid ? `<span>UUID</span><b class="mono" style="font-size:11px;word-break:break-all">${esc(L.einvUuid)}</b>` : ""}${L.pushedAt ? `<span>Pushed</span><b>${fd(L.pushedAt)} by ${esc(String(L.pushedBy).split("@")[0])}</b>` : ""}</div>
+        ${L.einvMsg ? `<div class="note bad" style="margin:8px 0">${esc(L.einvMsg)}</div>` : ""}
+        <div class="acts2" style="margin-top:8px">${!pushed ? `<button type="button" data-z="draft">Send again (replace draft)</button>${P.full && !diff ? `<button type="button" class="primary" data-z="push">Push e-invoice</button>` : ""}` : ""}<button type="button" data-z="refresh">Refresh status</button></div>`;
+    }
+    bd.querySelectorAll("[data-z]").forEach(b => b.onclick = () => run(b.dataset.z, b));
+  };
+  const run = async (step, b) => {
+    if (step === "push" && !await ask(`Push e-invoice ${d.number}?`, `Zoho validates it and sends it to ${d.contactName} through Peppol, and it is reported to the FTA. This can't be undone: after this, corrections are made with a credit note.`, { okText: "Push to Peppol" })) return;
+    busy(b, true);
+    try {
+      if (step === "test") { const r = await api("GET", "zoho/test"); toast(r.configured ? `Connected to ${r.org.name || "Zoho"} (${r.org.id}). VAT taxes: ${r.taxes.map(t => t.name + " " + t.pct + "%").join(", ") || "none"}.` : "Missing settings: " + r.missing.join(", "), !r.configured); busy(b, false); return; }
+      const r = await api("POST", `docs/${d.id}/zoho`, { step, confirm: step === "push" });
+      show(r);
+      const bad = step === "push" && r.link && !!r.link.einvMsg;
+      toast(step === "draft" ? "Created in Zoho as a draft. Check it in Zoho Books before pushing." : step === "push" ? (bad ? "Zoho answered: " + r.link.einvMsg : "Pushed. Zoho is delivering it through Peppol.") : "Status updated.", bad);
+    } catch (e) { toast(e.message, 1); busy(b, false); }
+  };
+  try { show(await api("GET", `docs/${d.id}/zoho`)); } catch (e) { bd.textContent = e.message; }
+}
+
 /* ---------- document view ---------- */
 async function docView(id) {
   nav(ROUTE_OF[(DOCS.get(id) || {}).type]);
@@ -622,6 +655,7 @@ async function docView(id) {
       <section class="card"><header><h2>${st(d.view)}</h2><span class="muted" style="font-size:12px">${d.sentAt ? "Sent " + fd(d.sentAt) : ""}</span></header><div class="bd acts2">${A.map(([l, k, p, x]) => `<button type="button" data-a="${k}" class="${p ? "primary" : x ? "danger" : ""}">${esc(l)}</button>`).join("")}</div></section>
       ${D.perms.inventory && ["quote", "dc", "invoice"].includes(d.type) && d.status !== "void" ? `<section class="card" id="stockCard"><header><h2>Stock</h2></header><div class="bd hint">Checking stock…</div></section>` : ""}
       ${attachCard(d)}
+      ${tp === "invoice" && posted && W ? `<section class="card" id="zohoCard"><header><h2>E-invoicing<span>Zoho Books (ASP)</span></h2></header><div class="bd hint">Checking Zoho…</div></section>` : ""}
       ${W ? "" : `<div class="note" style="margin-bottom:14px"><b>View only</b>You can open, preview and download this document but not change it.</div>`}<section class="card"${W ? "" : " hidden"}><header><h2>Internal notes<span>team only, never printed</span></h2></header><div class="bd" style="display:grid;gap:8px"><textarea id="inote" rows="3" maxlength="3000" placeholder="e.g. Customer asked for delivery on Sunday; PO copy received by email">${esc(d.internalNote || "")}</textarea>
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="hint" style="margin:0">${d.internalBy ? `Last edited by ${esc(String(d.internalBy).split("@")[0])} on ${fd(d.internalAt)}` : "Editable at any time, even after issue."}</span><button type="button" id="inoteSave">Save note</button></div></div></section>
       ${["invoice", "bill", "creditnote", "vendorcredit", "receipt", "payment"].includes(tp) && posted ? `<section class="card"><header><h2>Balance</h2></header><div class="bd kv"><span>Total</span><b>${aed(d.total || d.amount)}</b><span>${["invoice", "bill"].includes(tp) ? "Paid / credited" : "Applied"}</span><b>${aed(["invoice", "bill"].includes(tp) ? d.paid : (d.total || d.amount) - d.balance)}</b><span>${["invoice", "bill"].includes(tp) ? "Balance due" : "Unapplied"}</span><b>${aed(d.balance)}</b></div></section>` : ""}
@@ -632,6 +666,7 @@ async function docView(id) {
     </aside></div>`, ROUTE_OF[tp]);
   wireAttach(d, async () => { await load(); docView(id); });
   if ($("stockCard") && window.BKSTOCK) BKSTOCK.mount(d, $("stockCard"));
+  if ($("zohoCard")) zohoCard(d, $("zohoCard"));
   $("inoteSave").onclick = async e => { busy(e.target, true); try { await api("PUT", `docs/${id}/internal`, { internalNote: $("inote").value }); await load(); toast("Note saved."); docView(id); } catch (err) { toast(err.message, 1); busy(e.target, false); } };
   const pdfName = `${docTitle(d)} ${d.number || "draft"} ${d.contactName || ""}.pdf`;
   const build = () => BKPDF.doc(d);

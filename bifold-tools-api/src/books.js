@@ -31,6 +31,7 @@
 const crypto = require("crypto");
 const { BlobServiceClient } = require("@azure/storage-blob");
 const AI = require("./books-ai");
+const makeZoho = require("./zoho");
 
 const EMIRATES = ["Abu Dhabi", "Dubai", "Sharjah", "Ajman", "Umm Al Quwain", "Ras Al Khaimah", "Fujairah"];
 const BOX1 = { "Abu Dhabi": "1a", "Dubai": "1b", "Sharjah": "1c", "Ajman": "1d", "Umm Al Quwain": "1e", "Ras Al Khaimah": "1f", "Fujairah": "1g" };
@@ -1215,6 +1216,7 @@ module.exports = function makeBooks(H) {
 
   async function route(method, seg, user, body) {
     const [a, id, sub] = seg;
+    if (a === "zoho" && id === "test" && method === "GET") { needAcct(user); return Z.test(coOf(user)); }
     if (a === "bootstrap" && method === "GET") return bootstrap(user);
     if (a === "settings" && method === "PUT") return saveSettings(user, body);
     if (a === "ct" && method === "PUT") return saveCt(user, body);
@@ -1245,6 +1247,7 @@ module.exports = function makeBooks(H) {
       if (id && sub === "apply" && method === "PUT") return applyCredit(user, id, body);
       if (id && sub === "sent" && method === "POST") return markSent(user, id);
       if (id && sub === "internal" && method === "PUT") return saveInternal(user, id, body);
+      if (id && sub === "zoho" && (method === "GET" || method === "POST")) return zohoDoc(user, id, method, body);
       if (id && sub === "deal" && method === "POST") return addToPipeline(user, id, body);
       if (id && sub === "amc" && method === "PUT") return linkAmc(user, id, body);
       if (id && sub === "convert" && method === "POST") return convert(user, id, body);
@@ -1257,6 +1260,20 @@ module.exports = function makeBooks(H) {
       }
     }
     fail(404, "Unknown request.");
+  }
+  // ---------- E-invoicing through Zoho Books (the ASP). See zoho.js. ----------
+  const Z = makeZoho({ table, getOrNull, fail, clean, num, T });
+  async function zohoDoc(user, id, method, body) {
+    const co = coOf(user);
+    const d = await getDoc(user, id);
+    if (d.type !== "invoice") fail(400, "Only tax invoices can be sent to Zoho for now. Credit notes come next.");
+    if (method === "GET") return Z.status(co, d);
+    const step = String(body && body.step || "");
+    if (step === "refresh") return Z.refresh(user, co, d);
+    if (d.status !== "posted") fail(400, "Issue the invoice first, so it has its tax invoice number.");
+    if (step === "draft") { needWrite(user, "invoice"); return Z.draft(user, co, d, await contactFor(user, "customer", d.contactId)); }
+    if (step === "push") { needAcct(user); return Z.push(user, co, d, body); }
+    fail(400, "Unknown Zoho step.");
   }
   // ---------- Targets & Commission: every issued invoice with what the sales engine needs ----------
   // Sales = value before VAT less credit notes raised against the invoice. Collectible = total with VAT less those credit notes.
